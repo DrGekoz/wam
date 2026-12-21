@@ -531,6 +531,36 @@ def export_outfit_manifest(path, outfit, model, unity=None):
     return path
 
 
+def export_cast_manifest(path, model, bones, outfits):
+    """Character-level manifest for the Unity importer: palette + bones + outfits.
+
+    Colours are linear (WAM holds linear internally, as does a Unity material's
+    colour property). Bone names are the skeleton's own, which is also what the
+    pin records name.
+    """
+    from .mesh import mat_rgb
+    palette = {}
+    for name, rgb in model.palette.items():
+        palette[name] = [round(float(c), 5) for c in rgb]
+    for name in getattr(model, "textures", {}) or {}:
+        if name not in palette:
+            palette[name] = [round(float(c), 5) for c in mat_rgb(model, name)]
+    manifest = dict(
+        schema=1,
+        kind="wam-cast-character",
+        character=model.name,
+        heightMeters=float(model.height),
+        space="unity",
+        palette=palette,
+        bones=[b.name for b in bones.values()] if isinstance(bones, dict) else
+              [b.name for b in bones],
+        outfits=[o["name"] for o in outfits],
+    )
+    with open(path, "w") as f:
+        json.dump(manifest, f)
+    return path
+
+
 def fit_report(outfits):
     """One lint line per piece: measured fit against the body it covers."""
     lines = []

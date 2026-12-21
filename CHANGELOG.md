@@ -9,6 +9,14 @@ It retains the upstream MIT license and copyright notice in
 For an upstream-facing interface map, compatibility assessment, limitations,
 and validation evidence, see the [upstream comparison audit](Audits/2026-08-14-upstream-comparison-audit.md).
 
+## DrGekoz fork — 0.2.0
+
+- Add fitted, separate garment meshes and body-derived bone pins without modifying the skinned body mesh.
+- Export a Unity-space manifest per outfit and a companion character palette/bone manifest.
+- Ship eight character files with three outfits each and a headless Blender FBX export workflow.
+- Keep Blender's glTF armature display geometry out of exported player meshes.
+- Fix reflected seam rings for mirrored `continues=` lofts.
+
 ## Why this fork exists
 
 The upstream WAM workflow has substantial potential for AI-assisted,
