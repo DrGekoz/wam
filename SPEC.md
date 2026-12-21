@@ -923,6 +923,27 @@ whole chart, so scale `count`/`courses` to the band the material occupies.
 The compiler still splits shared vertices at material boundaries so color
 edges stay crisp, and `out/<name>_tex.png` lets you inspect the atlas.
 
+## Clothing and Unity
+
+`clothing` defines independent garment meshes. Outfit names are unique per model. Pieces cover one or more named body parts (`cover=torso+leg`). They are fitted as a quad grid with `rows`, `cols` and an outward `clearance` in metres. Choose either a vertical wrap (`top` and `bottom`, normalized body height) or a skeletal wrap (`bones`, optionally `t0`/`t1`, along the bone chain). Add `mirror` to author one side of a paired sleeve or trouser leg. `pins=top:2` holds the first two rows; the compiler assigns each pinned vertex a bone from nearby body skin weights.
+
+```wam
+clothing
+  outfit tavern
+    fabric stretch=30 shear=30 bend=1.2 wind=1.0
+    piece tunic cover=torso top=0.695 bottom=0.48 rows=14 cols=28 clearance=0.014 material=cloth pins=top:2
+    piece sleeve cover=arm bones=upper_arm..forearm t0=0.0 t1=0.95 rows=10 cols=12 clearance=0.012 material=cloth pins=top:2 mirror
+  end
+end
+
+unity
+  pins auto
+  substeps=1 iterations=4 gravity=9.81 damping=1.2 wind=1.0
+end
+```
+
+The main glTF remains the skinned body. Every outfit gets its own glTF with a red vertex-colour pin mask and a JSON manifest containing Unity-space positions, triangles, material slots, point-to-bone bindings and solver settings. Unity space is metres, Y-up, with mirrored X and reversed triangle winding relative to WAM. The companion `*_cast.json` declares the palette, bone names and outfit roster. The manifest describes fitted rest geometry and attachment targets; gameplay cloth simulation, collisions and animation are the responsibility of the Unity consumer.
+
 ## `animations`
 
 Rotations are **deltas from rest**, applied about the bone's head: `pitch`

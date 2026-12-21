@@ -98,6 +98,10 @@ animations
     mirrorphase 50%
 ```
 
+## Fitted clothing and Unity
+
+This fork generates clothing as separate fabric meshes with bone pin maps for tinyNeDO in Unity. It includes eight character sources in [`cast/`](cast/), each with Tavern, Field, and Noble outfits. See [clothing and Unity syntax](SPEC.md#clothing-and-unity) for the file format and [the export workflow](cast/README.md) to build and import the cast.
+
 ## ChatGPT Codex
 
 Open this checkout as a Codex project. `AGENTS.md` and

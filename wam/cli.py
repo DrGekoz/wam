@@ -320,6 +320,10 @@ def compile_model(path, out_prefix, views, anim_name=None, frames=6,
             artifacts["outfits"].append(
                 dict(name=outfit["name"], gltf=base + ".gltf",
                      manifest=base + ".json"))
+        if outfits:
+            wcloth.export_cast_manifest(out_prefix + "_cast.json", model,
+                                        bones, outfits)
+            artifacts["cast"] = out_prefix + "_cast.json"
 
     # The viewer page is the deliverable — a turnaround sheet is how the
     # author checks their own work. It used to be gated behind `do_gltf` and
