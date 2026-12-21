@@ -1,0 +1,139 @@
+model tilly
+  height 1.18
+  girth 1.08
+  style chunky
+
+palette
+  skin    #f2c9a5
+  skin_d  #d0a07a
+  hair    #d9a13b
+  eye     #4a6f3a
+  boot    #2c2119
+  bone    #e6dcc0
+  horn    #3a2c2a
+  metal   #8d939c
+  trim    #c9a24a
+  cloth   #c96a4a
+  cloth2  #5a6a8a
+  cloak   #7a8f4a
+  silk    #c98fb0
+  linen   #efe6cf
+  fur     #8a6a44
+  leather #4a3222
+  hat     #2b1b3a
+  under   #d8cdb8
+
+skeleton
+  root pelvis at 0.46
+  bone spine parent=pelvis dir=up len=0.09
+  bone chest parent=spine dir=up len=0.15
+  bone neck parent=chest dir=up len=0.05
+  bone head parent=neck dir=up len=0.13
+  mirror
+    bone upper_arm parent=chest at=0.92 side=0.175 dir=down tilt=30 len=0.14
+    bone forearm parent=upper_arm dir=down tilt=20 len=0.13
+    bone hand parent=forearm dir=down tilt=12 len=0.06
+    bone thigh parent=pelvis side=0.09 dir=down len=0.21
+    bone shin parent=thigh dir=down len=0.18
+    bone foot parent=shin dir=fwd len=0.10
+  end
+end
+
+parts
+  loft torso bones=pelvis..chest material=skin
+    ring 0.00 w=0.29 d=0.23
+    ring 0.25 w=0.28 d=0.22
+    ring 0.65 w=0.34 d=0.25
+    ring 0.88 w=0.35 d=0.23
+    ring 1.00 w=0.20 d=0.18
+    cap start=dome end=none
+
+  loft neck bones=neck..neck material=skin continues=torso
+    ring 0.00 w=0.20 d=0.18
+    ring 1.00 w=0.115 d=0.11
+    cap end=none
+
+  loft head bones=head..head material=skin continues=neck
+    ring 0.00 w=0.115 d=0.11
+    ring 0.35 w=0.26 d=0.25
+    ring 0.75 w=0.24 d=0.24
+    ring 1.00 w=0.10 d=0.10
+    cap end=dome
+
+  attach nose bone=head at=0.38 offset=(0,0.0,0.132) kind=box w=0.045 d=0.055 h=0.065 material=skin_d on=head inset=0.012
+  attach brow_l bone=head at=0.60 offset=(0.066,0.040,0.118) kind=box w=0.08 d=0.045 h=0.032 material=hair on=head inset=0.016
+  attach brow_r bone=head at=0.60 offset=(-0.066,0.040,0.118) kind=box w=0.08 d=0.045 h=0.032 material=hair on=head inset=0.016
+  attach eye_l bone=head at=0.47 offset=(0.064,0.0,0.122) kind=eye size=0.024 material=eye on=head inset=0.008
+  attach eye_r bone=head at=0.47 offset=(-0.064,0.0,0.122) kind=eye size=0.024 material=eye on=head inset=0.008
+
+  loft hair_top bone=head at=0.80 dir=up len=0.085 material=hair
+    ring 0.00 w=0.22 d=0.22 fwd=-0.02
+    ring 1.00 w=0.11 d=0.11 fwd=-0.02
+    cap start=none end=dome
+  loft bun_l bone=head at=0.86 offset=(0.10,0,-0.02) dir=up len=0.09 material=hair
+    ring 0.00 w=0.13 d=0.13
+    ring 1.00 w=0.07 d=0.07
+    cap start=none end=dome
+  loft bun_r bone=head at=0.86 offset=(-0.10,0,-0.02) dir=up len=0.09 material=hair
+    ring 0.00 w=0.13 d=0.13
+    ring 1.00 w=0.07 d=0.07
+    cap start=none end=dome
+
+  mirror
+    loft arm bones=upper_arm..forearm material=skin
+      ring 0.00 w=0.115 d=0.115
+      ring 0.30 w=0.10 d=0.10
+      ring 0.75 w=0.082 d=0.082
+      ring 1.00 w=0.066 d=0.066
+      cap start=dome end=none
+
+    loft hand bones=hand..hand material=skin continues=arm
+      ring 0.00 w=0.066 d=0.066
+      ring 0.55 w=0.088 d=0.062
+      ring 1.00 w=0.06 d=0.042
+      cap end=dome
+
+    loft leg bones=thigh..shin material=skin
+      ring 0.00 w=0.135 d=0.14
+      ring 0.35 w=0.12 d=0.126
+      ring 0.66 w=0.098 d=0.103 material=boot
+      ring 1.00 w=0.094 d=0.10 material=boot
+      cap start=dome end=flat
+
+    loft foot bones=foot..foot material=boot
+      ring 0.00 w=0.10 d=0.125 up=-0.016
+      ring 0.55 w=0.105 d=0.105 up=-0.016
+      ring 1.00 w=0.085 d=0.065 up=-0.016
+      cap start=flat end=dome
+    loft ear bone=head at=0.50 offset=(0.115,0,0) dir=side len=0.07 material=skin on=head inset=0.015
+      ring 0.00 w=0.055 d=0.07
+      ring 1.00 w=0.03 d=0.04
+      cap start=none end=dome
+  end
+end
+
+clothing
+  outfit tavern
+    fabric stretch=34 shear=34 bend=1.0 wind=1.0
+    piece tunic cover=torso top=0.695 bottom=0.48 rows=14 cols=28 clearance=0.014 material=cloth pins=top:2
+    piece sleeve cover=arm bones=upper_arm..forearm t0=0.0 t1=0.8 rows=10 cols=12 clearance=0.012 material=cloth pins=top:2 mirror
+    piece skirt cover=torso+leg top=0.50 bottom=0.30 rows=10 cols=28 clearance=0.020 material=linen pins=top:2
+  end
+  outfit field
+    fabric stretch=28 shear=28 bend=1.4 wind=1.1
+    piece coat cover=torso+leg top=0.695 bottom=0.30 rows=18 cols=32 clearance=0.020 material=cloak pins=top:2
+    piece sleeve cover=arm bones=upper_arm..forearm t0=0.0 t1=0.98 rows=10 cols=12 clearance=0.016 material=cloak pins=top:2 mirror
+    piece trouser cover=leg bones=thigh..shin t0=0.05 t1=0.92 rows=12 cols=14 clearance=0.012 material=cloth2 pins=top:2 mirror
+  end
+  outfit noble
+    fabric stretch=38 shear=38 bend=0.9 wind=0.8
+    piece tunic cover=torso top=0.695 bottom=0.48 rows=14 cols=28 clearance=0.013 material=silk pins=top:2
+    piece sleeve cover=arm bones=upper_arm..forearm t0=0.0 t1=0.90 rows=10 cols=12 clearance=0.011 material=silk pins=top:2 mirror
+    piece skirt cover=torso+leg top=0.50 bottom=0.22 rows=12 cols=32 clearance=0.020 material=silk pins=top:2
+  end
+end
+
+unity
+  pins auto
+  substeps=1 iterations=4 gravity=9.81 damping=1.2 wind=1.0
+end

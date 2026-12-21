@@ -42,6 +42,7 @@ class MeshOut:
         self.snapped = {}    # part -> (host key, snap point, surface normal)
         self.end_rings = {}  # part -> [vertex id per column] at its last ring
         self.continues = {}  # part -> the part it grows out of
+        self.seam_verts = {}  # part -> ring-0 copies of its seam ring
         self.shade_group = []
 
     def material(self, name, rgb):
@@ -851,6 +852,7 @@ def _emit_tube(out, centers, axes, params, mats, skins, n_sides,
 
     geom = [ring_geometry(ri) for ri in range(nrings)]
     cache = {}
+    seam_copies = []
 
     def vert(ri, k, mat):
         """Vertex at ring `ri`, column `k` in 0..n_sides, for one material.
@@ -876,6 +878,7 @@ def _emit_tube(out, centers, axes, params, mats, skins, n_sides,
             cache[key] = out.add_vert(np.array(out.verts[src_id], dtype=float),
                                       list(out.skin[src_id]),
                                       uv=(k / n_sides, 0.0))
+            seam_copies.append(cache[key])
             return cache[key]
         pts, collapsed, vcoord = geom[ri]
         key = (ri, -1 if collapsed else k, mat)
@@ -990,6 +993,11 @@ def _emit_tube(out, centers, axes, params, mats, skins, n_sides,
     cap(nrings - 1, centers[-1], e_tang, cap_end, "end_cap")
     if part_key is not None:
         record_end_ring(part_key)
+        if seam is not None and seam_copies:
+            # Ring 0 of a continuing loft copies the seam ring. Those copies
+            # are already on the source part's side, so a reflected copy must
+            # not mirror them back across the midline.
+            out.seam_verts[part_key] = list(seam_copies)
     return roles
 
 
@@ -1236,7 +1244,8 @@ def build_loft(out, model, bones, part, suffix="", reflect=False):
                        openings=part.get("openings"), seam=seam,
                        part_key=key_self)
     if reflect:
-        _reflect_range(out, v0, suffix)
+        _reflect_range(out, v0, suffix,
+                       skip=set(out.seam_verts.get(key_self, ())))
         refl = np.array([-1.0, 1.0, 1.0])
         orient_centers = [c * refl for c in centers]
         orient_axes = [tuple(v * refl for v in ax) for ax in axes]
@@ -1629,9 +1638,11 @@ def _fix_sheet_winding(out, v0, v1, t0, t1):
             out.tris[ti] = (i, k, j)
 
 
-def _reflect_range(out, v0, suffix):
+def _reflect_range(out, v0, suffix, skip=None):
     """Reflect verts added since v0 across X=0 and remap skin .l -> .r."""
     for i in range(v0, len(out.verts)):
+        if skip and i in skip:
+            continue
         out.verts[i] = out.verts[i] * np.array([-1.0, 1.0, 1.0])
         out.skin[i] = [(n[:-2] + ".r" if n.endswith(".l") else n, w)
                        for (n, w) in out.skin[i]]

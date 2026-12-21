@@ -22,6 +22,7 @@ from . import render as wrender
 from . import texture as wtexture
 from . import views as wviews
 from . import edits as wedges
+from . import cloth as wcloth
 
 # Backwards-compatible alias for callers that imported the old constant.
 VIEW_ANGLES = wviews.STANDARD_VIEW_ANGLES
@@ -107,6 +108,12 @@ def compile_model(path, out_prefix, views, anim_name=None, frames=6,
         wedges.apply_layer(mesh, bones, edit_layer)
         infos.append("edit layer: %d operation(s) applied" %
                      len(edit_layer["operations"]))
+    # Clothing is generated after the body is final: each piece is fitted to
+    # the body triangles as they now exist, and never merged into them.
+    outfits = []
+    if getattr(model, "clothing", None):
+        outfits = wcloth.build_outfits(model, bones, mesh)
+        infos.extend(wcloth.fit_report(outfits))
     artifacts = {
         "viewsManifest": None,
         "views": [],
@@ -117,6 +124,7 @@ def compile_model(path, out_prefix, views, anim_name=None, frames=6,
         "texture": None,
         "bones": None,
         "animation": None,
+        "outfits": [],
     }
     if report is not None:
         report.clear()
@@ -209,6 +217,48 @@ def compile_model(path, out_prefix, views, anim_name=None, frames=6,
             width, height, center, dist, warnings=warnings, infos=infos,
             build_profile=build_profile)
 
+    # Render each outfit worn on the body so a fitted garment can be judged
+    # where it will actually live — the garment mesh is separate, the picture
+    # is the two drawn together at their authored rest positions.
+    outfit_views = views[:2] if views else []
+    for outfit in outfits:
+        gV = np.concatenate([p["verts"] for p in outfit["pieces"]])
+        gT = []
+        gM = []
+        base_i = 0
+        mat_cols = list(mat_colors)
+        gmat = {}
+        for piece in outfit["pieces"]:
+            name = piece["material"]
+            if name in gmat:
+                mi = gmat[name]
+            else:
+                mi = next((k for k, (n, _) in enumerate(mesh.materials)
+                           if n == name), None)
+                if mi is None:
+                    mi = len(mat_cols)
+                    mat_cols.append(wmesh.mat_rgb(model, name))
+                gmat[name] = mi
+            gT.append(piece["tris"] + len(V) + base_i)
+            gM.append(np.full(len(piece["tris"]), mi, dtype=np.int32))
+            base_i += len(piece["verts"])
+        allV = np.concatenate([V, gV])
+        allT = np.concatenate([T] + gT) if gT else T
+        allM = np.concatenate([M] + gM) if gM else M
+        if outfit_views:
+            ocenter, odist = shared_framing(allV, outfit_views, width, height)
+            oimgs = [wrender.render_view(allV, allT, allM, mat_cols,
+                                         yaw_deg=v.yaw, pitch_deg=v.pitch,
+                                         width=width, height=height,
+                                         center=ocenter, dist=odist,
+                                         **lightkw)
+                     for v in outfit_views]
+            opath = "%s_outfit_%s.png" % (out_prefix, outfit["name"])
+            wrender.write_png(opath, wrender.hstack_views(oimgs))
+            for entry in artifacts["outfits"]:
+                if entry["name"] == outfit["name"]:
+                    entry["preview"] = opath
+
     if bones_overlay:
         dbg = bone_debug_mesh(bone_order)
         dV, dT, dM = dbg.arrays()
@@ -262,6 +312,14 @@ def compile_model(path, out_prefix, views, anim_name=None, frames=6,
         wgltf.export(artifacts["gltf"], model, bones, bone_order, mesh,
                      tracks, scale=model.height, vert_colors=vcols,
                      uv=atlas_uv, tex_png=tex_png)
+        for outfit in outfits:
+            base = "%s_outfit_%s" % (out_prefix, outfit["name"])
+            wcloth.export_outfit_gltf(base + ".gltf", outfit, model)
+            wcloth.export_outfit_manifest(base + ".json", outfit, model,
+                                          getattr(model, "unity", {}))
+            artifacts["outfits"].append(
+                dict(name=outfit["name"], gltf=base + ".gltf",
+                     manifest=base + ".json"))
 
     # The viewer page is the deliverable — a turnaround sheet is how the
     # author checks their own work. It used to be gated behind `do_gltf` and

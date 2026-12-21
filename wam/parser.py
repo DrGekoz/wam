@@ -83,6 +83,8 @@ class Model:
         self.poses = {}            # name -> {bone: {pitch,yaw,roll}}
         self.anims = []            # list of dicts
         self.checks = []           # list of dicts: assert / measure
+        self.clothing = []         # list of outfit dicts (see wam/cloth.py)
+        self.unity = {}            # Unity export settings (cloth/pin contract)
         self.warnings = []         # ambient parse-time complaints
         self.infos = []            # ...and what it merely decided
         self.source_path = None
@@ -117,6 +119,14 @@ KNOWN_KEYS = {
                     "taper", "dir", "pitch", "yaw", "tilt", "on", "press",
                     "inset", "skin", "offset", "rest", "layer", "push",
                     "around", "across", "aim"},
+    # A garment piece is generated as its own mesh, fitted to the body parts
+    # it covers. `top`/`bottom` select the vertical-axis wrap (torso, skirt,
+    # cloak); `bones=a..b` selects the limb-axis wrap (sleeve, trouser leg).
+    "piece": {"cover", "bones", "bone", "top", "bottom", "t0", "t1", "rows",
+              "cols", "clearance", "material", "pins", "arc", "drop"},
+    "fabric": {"stretch", "shear", "bend", "wind", "gravity", "density"},
+    "unity": {"pins", "snap", "substeps", "iterations", "gravity", "damping",
+              "solver", "export", "target", "layer", "collider", "wind"},
     "ring": {"t", "w", "d", "fwd", "side", "up", "roll", "wtop", "wbot", "arc",
              "dtop", "dbot", "shape", "material", "material_arc", "follow",
              "skin"},
@@ -378,6 +388,7 @@ def parse(text, path=None):
     cur_tex = None
     cur_pose = None
     cur_anim = None
+    cur_outfit = None
 
     # A trailing backslash joins the next line on. Part declarations get long
     # once they carry a material, a frame, a rest= and an arc=, and SPEC has
@@ -422,11 +433,11 @@ def parse(text, path=None):
             continue
 
         if kw in ("model", "palette", "skeleton", "parts", "textures",
-                  "animations", "checks"):
+                  "animations", "checks", "clothing", "unity"):
             section = kw
             mirror = False
             cur_group = None
-            cur_part = cur_pose = cur_anim = None
+            cur_part = cur_pose = cur_anim = cur_outfit = None
             if kw == "model":
                 if len(tokens) < 2:
                     raise WamError("model needs a name", line_no, line)
@@ -475,7 +486,9 @@ def parse(text, path=None):
             cur_group = g
             continue
         if kw == "end":
-            if cur_group is not None:
+            if cur_outfit is not None:
+                cur_outfit = None
+            elif cur_group is not None:
                 cur_group = None
             else:
                 mirror = False
@@ -970,6 +983,88 @@ def parse(text, path=None):
         elif section == "checks":
             model.checks.append(
                 parse_check(kw, line, tokens, line_no))
+
+        elif section == "clothing":
+            # Garments are authored as outfits of fitted pieces. They are
+            # generated as their own mesh (never merged into the body), so a
+            # cloth solver can simulate the garment while the body stays
+            # untouched, and the pins come from the body's own skin weights.
+            if kw == "outfit":
+                if len(tokens) < 2:
+                    raise WamError("outfit needs a name", line_no, line)
+                if any(o["name"] == tokens[1] for o in model.clothing):
+                    raise WamError("outfit %r is declared twice" % tokens[1],
+                                   line_no, line)
+                cur_outfit = dict(name=tokens[1], pieces=[], fabric={},
+                                  line_no=line_no)
+                model.clothing.append(cur_outfit)
+            elif kw == "fabric":
+                if cur_outfit is None:
+                    raise WamError("fabric outside an outfit", line_no, line)
+                _, kv, _ = _split_kv(tokens[1:], line_no, line)
+                _check_keys(model, "fabric", kv, line_no, line)
+                for k, v in kv.items():
+                    cur_outfit["fabric"][k] = _num(v, line_no, line)
+            elif kw == "piece":
+                if cur_outfit is None:
+                    raise WamError("piece outside an outfit", line_no, line)
+                if len(tokens) < 2:
+                    raise WamError("piece needs a name", line_no, line)
+                _, kv, flags = _split_kv(tokens[2:], line_no, line)
+                _check_keys(model, "piece", kv, line_no, line)
+                p = dict(name=tokens[1], mirror="mirror" in flags,
+                         line_no=line_no)
+                if "cover" not in kv:
+                    raise WamError(
+                        "piece %r needs cover=<part>[+<part>] — the body "
+                        "parts it is fitted to" % tokens[1], line_no, line)
+                p["cover"] = [s for s in re.split(r"[+,]", kv["cover"]) if s]
+                if "material" not in kv:
+                    raise WamError("piece %r needs material=" % tokens[1],
+                                   line_no, line)
+                p["material"] = kv["material"]
+                for k in ("top", "bottom", "t0", "t1", "rows", "cols",
+                          "clearance", "drop"):
+                    if k in kv:
+                        p[k] = _num(kv[k], line_no, line)
+                if "bones" in kv or "bone" in kv:
+                    p["bones"] = _chain_ref(kv, line_no, line)
+                if "pins" in kv:
+                    p["pins"] = kv["pins"]
+                if "arc" in kv:
+                    p["arc"] = _span_spec(kv["arc"], line_no, line)
+                if ("top" in kv) == bool(p.get("bones")):
+                    raise WamError(
+                        "piece %r: give either top=/bottom= (a vertical-axis "
+                        "wrap) or bones=a..b (a limb-axis wrap), not both and "
+                        "not neither" % tokens[1], line_no, line)
+                if "top" in kv and "bottom" not in kv:
+                    raise WamError("piece %r: top= needs bottom=" % tokens[1],
+                                   line_no, line)
+                if p.get("rows", 8) < 2 or p.get("cols", 8) < 3:
+                    raise WamError("piece %r: rows>=2 and cols>=3" % tokens[1],
+                                   line_no, line)
+                cur_outfit["pieces"].append(p)
+            else:
+                raise WamError("unknown clothing directive %r" % kw,
+                               line_no, line)
+
+        elif section == "unity":
+            # The Unity contract: how the generated garments are handed to the
+            # engine — where the pin points come from and the solver defaults.
+            if kw == "pins":
+                # pins auto|body — `body` binds each pinned garment vertex to
+                # the nearest body surface vertex's dominant bone.
+                mode = tokens[1] if len(tokens) > 1 else "auto"
+                if mode not in ("auto", "body"):
+                    raise WamError("unity pins must be auto or body",
+                                   line_no, line)
+                model.unity["pins"] = mode
+            else:
+                _, kv, _ = _split_kv(tokens, line_no, line)
+                _check_keys(model, "unity", kv, line_no, line)
+                for k, v in kv.items():
+                    model.unity[k] = _num(v, line_no, line)
 
     # Running to the end of a section without `end` is idiomatic and fine, so
     # this is not an error — but a block that quietly swept up one more thing

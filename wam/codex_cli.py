@@ -112,11 +112,18 @@ def compile_command(argv):
         return _error_payload(error)
 
     generated = report["artifacts"]
-    artifacts = {
-        key: ([_absolute(path) for path in value]
-              if key == "views" else _absolute(value))
-        for key, value in generated.items()
-    }
+    artifacts = {}
+    for key, value in generated.items():
+        if key == "views":
+            artifacts[key] = [_absolute(path) for path in value]
+        elif key == "outfits":
+            # Clothing artifacts: one record per outfit with its own files.
+            artifacts[key] = [
+                {k: (_absolute(v) if isinstance(v, str) and k != "name" else v)
+                 for k, v in entry.items()}
+                for entry in value]
+        else:
+            artifacts[key] = _absolute(value)
     strict_failure = bool(args.strict and warnings)
     payload = {
         "ok": not strict_failure,
